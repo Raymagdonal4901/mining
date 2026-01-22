@@ -1,0 +1,87 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  pinHash      String
+  role         String   @default("USER") // USER or ADMIN
+  balance      Float    @default(0)
+  bankQrCode   String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  rigs         OilRig[]
+  transactions Transaction[]
+  deposits     DepositRequest[]
+  withdrawals  WithdrawalRequest[]
+  notifications Notification[]
+}
+
+model OilRig {
+  id            String   @id @default(cuid())
+  ownerId       String
+  owner         User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  name          String
+  investment    Float
+  durationMonths Int
+  dailyProfit   Float
+  bonusProfit   Float    @default(0)
+  rarity        String   @default("COMMON")
+  ratePerSecond Float
+  purchasedAt   DateTime @default(now())
+  lastClaimAt   DateTime @default(now())
+  lastGiftAt    DateTime @default(now())
+}
+
+model Transaction {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type        String   // DEPOSIT, WITHDRAWAL, MINING_CLAIM, ASSET_PURCHASE, REFUND
+  amount      Float
+  status      String   @default("PENDING") // PENDING, COMPLETED, REJECTED
+  description String
+  timestamp   DateTime @default(now())
+}
+
+model DepositRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Float
+  slipImage String?  // Base64 or URL
+  status    String   @default("PENDING")
+  timestamp DateTime @default(now())
+}
+
+model WithdrawalRequest {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount    Float
+  status    String   @default("PENDING")
+  timestamp DateTime @default(now())
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  message   String
+  type      String   @default("INFO") // SUCCESS, ERROR, INFO
+  read      Boolean  @default(false)
+  timestamp DateTime @default(now())
+}
+
+model SystemConfig {
+  id            String  @id @default("system")
+  receivingQrCode String?
+}
