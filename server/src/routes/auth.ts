@@ -69,7 +69,11 @@ router.post('/register', async (req, res) => {
 // Login
 router.post('/login', async (req, res) => {
     try {
-        const { username, password, pin } = req.body;
+        const { username, password } = req.body;
+        let { pin } = req.body;
+
+        // Ensure pin is string format
+        if (pin) pin = pin.toString().trim();
 
         if (!username || !password || !pin) {
             return res.status(400).json({ error: 'กรุณากรอกข้อมูลให้ครบถ้วน' });
