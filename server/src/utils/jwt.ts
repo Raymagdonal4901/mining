@@ -8,7 +8,8 @@ interface TokenPayload {
 }
 
 export const generateToken = (payload: TokenPayload): string => {
-    return jwt.sign(payload, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+    const options: jwt.SignOptions = { expiresIn: config.jwtExpiresIn };
+    return jwt.sign({ ...payload }, config.jwtSecret, options);
 };
 
 export const verifyToken = (token: string): TokenPayload | null => {
