@@ -13,17 +13,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
-  
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
     // PIN Validation
     if (pin.length !== 4 || isNaN(Number(pin))) {
-        setError("กรุณากรอกรหัส PIN เป็นตัวเลข 4 หลัก");
-        return;
+      setError("กรุณากรอกรหัส PIN เป็นตัวเลข 4 หลัก");
+      return;
     }
-    
+
     try {
       if (isLogin) {
         const user = MockDB.login(username, password, pin);
@@ -41,11 +41,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
   };
 
   const toggleMode = () => {
-      setIsLogin(!isLogin);
-      setError('');
-      setUsername('');
-      setPassword('');
-      setPin('');
+    setIsLogin(!isLogin);
+    setError('');
+    setUsername('');
+    setPassword('');
+    setPin('');
   };
 
   return (
@@ -53,11 +53,11 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
       {/* Overlay */}
       <div className="absolute inset-0 bg-stone-950/90 backdrop-blur-sm"></div>
 
-      <div className="relative bg-stone-900/80 border border-yellow-600/30 w-full max-w-md p-10 shadow-[0_0_40px_rgba(0,0,0,0.8)] backdrop-blur-xl">
+      <div className="relative bg-stone-900/80 border border-yellow-600/30 w-full max-w-md p-6 md:p-10 shadow-[0_0_40px_rgba(0,0,0,0.8)] backdrop-blur-xl max-h-[90vh] overflow-y-auto custom-scrollbar rounded-xl">
         {/* Decorative Lines */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-1/2 h-1 bg-gradient-to-r from-transparent via-yellow-500 to-transparent"></div>
         <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-1/2 h-1 bg-gradient-to-r from-transparent via-yellow-500 to-transparent"></div>
-        
+
         <div className="text-center mb-10">
           <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-yellow-500 to-yellow-700 rounded-full mb-6 shadow-lg border-4 border-stone-800">
             <Mountain size={40} className="text-stone-900" />
@@ -77,8 +77,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
             <label className="text-xs font-bold text-yellow-600 uppercase tracking-wider">รหัสผู้ใช้งาน (ID)</label>
             <div className="relative group">
               <UserIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 group-focus-within:text-yellow-500 transition-colors" size={18} />
-              <input 
-                type="text" 
+              <input
+                type="text"
                 required
                 value={username}
                 onChange={e => setUsername(e.target.value)}
@@ -92,8 +92,8 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
             <label className="text-xs font-bold text-yellow-600 uppercase tracking-wider">รหัสผ่าน</label>
             <div className="relative group">
               <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 group-focus-within:text-yellow-500 transition-colors" size={18} />
-              <input 
-                type="password" 
+              <input
+                type="password"
                 required
                 value={password}
                 onChange={e => setPassword(e.target.value)}
@@ -105,21 +105,21 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
 
           <div className="space-y-2">
             <label className="text-xs font-bold text-yellow-600 uppercase tracking-wider flex justify-between">
-                <span>PIN ความปลอดภัย (4 หลัก)</span>
-                {!isLogin && <span className="text-stone-500 font-normal normal-case">ใช้สำหรับยืนยันตัวตน</span>}
+              <span>PIN ความปลอดภัย (4 หลัก)</span>
+              {!isLogin && <span className="text-stone-500 font-normal normal-case">ใช้สำหรับยืนยันตัวตน</span>}
             </label>
             <div className="relative group">
               <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 text-stone-500 group-focus-within:text-yellow-500 transition-colors" size={18} />
-              <input 
-                type="password" 
+              <input
+                type="password"
                 required
                 maxLength={4}
                 value={pin}
                 onChange={e => {
-                    // Allow only numbers
-                    if (e.target.value === '' || /^\d+$/.test(e.target.value)) {
-                        setPin(e.target.value);
-                    }
+                  // Allow only numbers
+                  if (e.target.value === '' || /^\d+$/.test(e.target.value)) {
+                    setPin(e.target.value);
+                  }
                 }}
                 className="w-full bg-stone-950/50 border border-stone-700 rounded-sm py-3 pl-10 pr-4 text-yellow-100 focus:border-yellow-500 outline-none transition-all placeholder:text-stone-700 font-mono text-center tracking-[0.5em]"
                 placeholder="----"
@@ -127,7 +127,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
             </div>
           </div>
 
-          <button 
+          <button
             type="submit"
             className="w-full bg-gradient-to-r from-yellow-700 to-yellow-600 hover:from-yellow-600 hover:to-yellow-500 text-stone-950 font-bold py-4 shadow-lg transition-all transform hover:-translate-y-0.5 active:translate-y-0 font-display text-lg tracking-widest border border-yellow-500/20"
           >
@@ -136,7 +136,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
         </form>
 
         <div className="mt-8 text-center">
-          <button 
+          <button
             onClick={toggleMode}
             className="text-stone-500 hover:text-yellow-500 text-xs uppercase tracking-widest transition-colors border-b border-transparent hover:border-yellow-500/50 pb-1"
           >

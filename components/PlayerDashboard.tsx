@@ -302,7 +302,7 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ initialUser, o
                   onClick={() => setIsWithdrawModalOpen(true)}
                   className="bg-stone-800 hover:bg-stone-700 text-stone-200 border border-stone-600 px-3 py-1.5 rounded text-xs font-bold uppercase flex items-center gap-1 transition-colors hover:text-white hover:border-stone-500"
                 >
-                  <Wallet size={14} /> ถอนเงิน
+                  <Wallet size={14} /> <span className="hidden sm:inline">ถอนเงิน</span>
                 </button>
               </div>
             </div>
