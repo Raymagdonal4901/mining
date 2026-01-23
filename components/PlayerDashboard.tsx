@@ -84,8 +84,8 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ initialUser, o
       setUser(updatedUser);
 
       // 2. Refresh Rigs
-      const myRigs = await api.getRigs();
-      setRigs(myRigs);
+      const { rigs: myRigs } = await api.getRigs();
+      setRigs(myRigs || []);
 
       // 3. Check Pending Transactions
       const txs = await api.getTransactions();
