@@ -22,6 +22,11 @@ app.get('/api/health', (req, res) => {
     res.json({ status: 'ok', time: new Date().toISOString() });
 });
 
+// Root route
+app.get('/', (req, res) => {
+    res.send('Gold Rush API is running 🚀');
+});
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/rigs', rigRoutes);
