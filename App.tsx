@@ -3,39 +3,48 @@ import { AuthPage } from './components/AuthPage';
 import { AdminDashboard } from './components/AdminDashboard';
 import { PlayerDashboard } from './components/PlayerDashboard';
 import { User } from './types';
-import { MockDB } from './services/db';
+import { MockDB } from './services/db'; // Keep for types if needed, or remove later
+import { api, initAuth } from './services/api';
 
 const App: React.FC = () => {
   // --- Auth State ---
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Initialize: Check for session
+  // Initialize: Check for session via API
   useEffect(() => {
-    const session = MockDB.getSession();
-    if (session) {
-      setUser(session);
-    }
-    setIsLoading(false);
+    const init = async () => {
+      try {
+        const user = await initAuth();
+        if (user) {
+          setUser(user);
+        }
+      } catch (error) {
+        console.error('Auth initialization failed:', error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    init();
   }, []);
 
   const handleLogin = (u: User) => {
-      setUser(u);
+    setUser(u);
   };
 
-  const handleLogout = () => {
-    MockDB.logout();
+  const handleLogout = async () => {
+    await api.logout();
     setUser(null);
   };
 
   // --- Render ---
 
   if (isLoading) {
-      return (
-          <div className="min-h-screen bg-stone-950 flex items-center justify-center">
-              <div className="text-yellow-500 font-display animate-pulse text-xl">Initializing System...</div>
-          </div>
-      );
+    return (
+      <div className="min-h-screen bg-stone-950 flex items-center justify-center">
+        <div className="text-yellow-500 font-display animate-pulse text-xl">Initializing System...</div>
+      </div>
+    );
   }
 
   // 1. Not Logged In -> Auth Page

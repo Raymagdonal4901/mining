@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Users, LayoutDashboard, Hammer, Coins, LogOut, Search, ShieldCheck, Bell, CheckCircle, XCircle, FileText, ChevronRight, X, ArrowUpRight, ArrowDownLeft, AlertTriangle, QrCode, Upload, Save, CheckCircle2, AlertCircle as AlertCircleIcon, Download, Image as ImageIcon } from 'lucide-react';
-import { MockDB } from '../services/db';
+import { api } from '../services/api';
 import { User, OilRig, WithdrawalRequest, DepositRequest, Notification } from '../types';
 import { CURRENCY } from '../constants';
 
@@ -43,35 +43,50 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
 
     // Polling for Notifications and Data Updates (Real-time admin alerts)
     useEffect(() => {
-        const interval = setInterval(() => {
-            refreshData(); // Refresh lists
+        const interval = setInterval(async () => {
+            await refreshData(); // Refresh lists
 
-            // Fetch notifications for Admin
-            const msgs = MockDB.getUserNotifications(currentUser.id);
-            if (msgs.length > 0) {
-                msgs.forEach(n => {
-                    MockDB.markNotificationRead(n.id);
-                    // Add to local state toast
-                    setNotifications(prev => [...prev, n]);
-                    // Auto dismiss
-                    setTimeout(() => {
-                        setNotifications(prev => prev.filter(x => x.id !== n.id));
-                    }, 8000);
-                });
+            try {
+                // Fetch notifications for Admin
+                const msgs = await api.getNotifications();
+                if (msgs.length > 0) {
+                    msgs.forEach(async (n: Notification) => {
+                        await api.markNotificationRead(n.id);
+                        // Add to local state toast
+                        setNotifications(prev => [...prev, n]);
+                        // Auto dismiss
+                        setTimeout(() => {
+                            setNotifications(prev => prev.filter(x => x.id !== n.id));
+                        }, 8000);
+                    });
+                }
+            } catch (error) {
+                console.error('Polling error', error);
             }
-        }, 3000); // Check every 3 seconds
+        }, 5000); // Check every 5 seconds
 
         return () => clearInterval(interval);
     }, [currentUser.id]);
 
-    const refreshData = () => {
-        setUsers(MockDB.getAllUsers());
-        setRigs(MockDB.getAllRigs());
-        setPendingDeposits(MockDB.getPendingDeposits());
-        setPendingWithdrawals(MockDB.getPendingWithdrawals());
+    const refreshData = async () => {
+        try {
+            const { users } = await api.getAllUsers();
+            setUsers(users || []);
 
-        const sysConfig = MockDB.getSystemConfig();
-        setSystemQr(sysConfig.receivingQrCode || null);
+            const { rigs } = await api.getAllRigs();
+            setRigs(rigs || []);
+
+            const { deposits } = await api.getPendingDeposits();
+            setPendingDeposits(deposits || []);
+
+            const { withdrawals } = await api.getPendingWithdrawals();
+            setPendingWithdrawals(withdrawals || []);
+
+            const { config } = await api.getSystemConfig();
+            setSystemQr(config?.receivingQrCode || null);
+        } catch (error) {
+            console.error('Failed to refresh admin data', error);
+        }
     };
 
     // QR Upload Handler
@@ -79,11 +94,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
             const reader = new FileReader();
-            reader.onloadend = () => {
+            reader.onloadend = async () => {
                 const base64 = reader.result as string;
                 setSystemQr(base64);
-                MockDB.updateSystemQr(base64);
-                alert("อัปเดต QR Code ระบบเรียบร้อยแล้ว");
+                try {
+                    await api.updateSystemConfig(base64);
+                    alert("อัปเดต QR Code ระบบเรียบร้อยแล้ว");
+                } catch (e: any) {
+                    alert('อัปเดต QR ไม่สำเร็จ: ' + e.message);
+                }
             };
             reader.readAsDataURL(file);
         }
@@ -112,17 +131,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
         });
     };
 
-    const handleConfirmAction = () => {
+    const handleConfirmAction = async () => {
         if (!confirmAction) return;
 
-        if (confirmAction.type === 'DEPOSIT') {
-            MockDB.processDeposit(confirmAction.id, confirmAction.action);
-        } else {
-            MockDB.processWithdrawal(confirmAction.id, confirmAction.action);
-        }
+        try {
+            if (confirmAction.type === 'DEPOSIT') {
+                await api.processDeposit(confirmAction.id, confirmAction.action);
+            } else {
+                await api.processWithdrawal(confirmAction.id, confirmAction.action);
+            }
 
-        setConfirmAction(null);
-        refreshData();
+            setConfirmAction(null);
+            refreshData();
+        } catch (e: any) {
+            alert('ดำเนินการไม่สำเร็จ: ' + e.message);
+        }
     };
 
     // Helper to download QR
@@ -152,14 +175,33 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ currentUser, onL
 
     // --- Render User Details Modal ---
     const UserDetailModal = () => {
+        const [userTransactions, setUserTransactions] = useState<any[]>([]);
+
+        useEffect(() => {
+            if (selectedUser) {
+                const fetchDetails = async () => {
+                    try {
+                        // Assuming getUserDetails returns { user, rigs, transactions } or similar
+                        // If not, we might need a specific endpoint for transactions. 
+                        // But api.ts getUserDetails calls /users/:id.
+                        const data = await api.getUserDetails(selectedUser.id);
+                        if (data.transactions) {
+                            setUserTransactions(data.transactions);
+                        }
+                    } catch (e) {
+                        console.error("Failed to fetch user details", e);
+                    }
+                };
+                fetchDetails();
+            }
+        }, [selectedUser]);
+
         if (!selectedUser) return null;
         const userRigs = getRigsForUser(selectedUser.id);
         const dailyProfit = getDailyProfitForUser(selectedUser.id);
 
-        // Get Transactions
-        const transactions = MockDB.getTransactions(selectedUser.id);
-        const withdrawals = transactions.filter(t => t.type === 'WITHDRAWAL');
-        const deposits = transactions.filter(t => t.type === 'DEPOSIT');
+        const withdrawals = userTransactions.filter(t => t.type === 'WITHDRAWAL');
+        const deposits = userTransactions.filter(t => t.type === 'DEPOSIT');
 
         return (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 backdrop-blur-sm p-4">

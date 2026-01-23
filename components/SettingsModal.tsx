@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { X, Settings, Key, Shield, Lock, CheckCircle, AlertCircle } from 'lucide-react';
-import { MockDB } from '../services/db';
+import { api } from '../services/api';
 
 interface SettingsModalProps {
     isOpen: boolean;
@@ -66,7 +66,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, u
 
         setLoading(true);
         try {
-            MockDB.changePassword(userId, currentPassword, newPassword);
+            await api.changePassword(currentPassword, newPassword);
             setSuccess('เปลี่ยนรหัสผ่านสำเร็จ!');
             onSuccess();
             setTimeout(() => {
@@ -103,7 +103,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, u
 
         setLoading(true);
         try {
-            MockDB.changePin(userId, currentPin, newPin);
+            await api.changePin(currentPin, newPin);
             setSuccess('เปลี่ยน PIN สำเร็จ!');
             onSuccess();
             setTimeout(() => {

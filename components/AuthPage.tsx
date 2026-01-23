@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Pickaxe, Lock, User as UserIcon, ShieldAlert, Mountain, KeyRound } from 'lucide-react';
 import { MockDB } from '../services/db';
+import { api } from '../services/api';
 import { User } from '../types';
 
 interface AuthPageProps {
@@ -14,7 +15,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -26,17 +27,17 @@ export const AuthPage: React.FC<AuthPageProps> = ({ onLogin }) => {
 
     try {
       if (isLogin) {
-        const user = MockDB.login(username, password, pin);
+        const { user } = await api.login(username, password, pin);
         onLogin(user);
       } else {
         // Register as USER
-        const user = MockDB.register(username, password, pin);
+        await api.register(username, password, pin);
         // Auto login after register
-        MockDB.login(username, password, pin);
+        const { user } = await api.login(username, password, pin);
         onLogin(user);
       }
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'เกิดข้อผิดพลาดในการเข้าสู่ระบบ');
     }
   };
 

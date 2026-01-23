@@ -1,6 +1,7 @@
 // API Service - Replace MockDB with real backend calls
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+const envUrl = import.meta.env.VITE_API_URL || 'http://localhost:3001/api';
+const API_BASE = envUrl.replace(/\/$/, '').replace(/\/api$/, '') + '/api';
 
 // Token storage
 let authToken: string | null = localStorage.getItem('gold_rush_token');
@@ -32,10 +33,22 @@ const fetchApi = async (endpoint: string, options: RequestInit = {}) => {
         headers,
     });
 
-    const data = await response.json();
+    let data;
+    const contentType = response.headers.get("content-type");
+    if (contentType && contentType.indexOf("application/json") !== -1) {
+        data = await response.json();
+    } else {
+        const text = await response.text();
+        // If not JSON, it's likely an error page (HTML)
+        if (!response.ok) {
+            throw new Error(`Server Error (${response.status}): ${text.slice(0, 100)}...`);
+        }
+        // If ok but not JSON? unexpected.
+        data = null;
+    }
 
     if (!response.ok) {
-        throw new Error(data.error || 'เกิดข้อผิดพลาด');
+        throw new Error((data && data.error) || 'เกิดข้อผิดพลาด');
     }
 
     return data;

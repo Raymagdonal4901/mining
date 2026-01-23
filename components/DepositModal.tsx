@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { X, QrCode, ArrowRight, CheckCircle, ShieldCheck, Upload, AlertCircle, Clock, Loader2 } from 'lucide-react';
 import { CURRENCY, MIN_DEPOSIT_AMOUNT } from '../constants';
-import { MockDB } from '../services/db';
+import { api } from '../services/api';
 
 interface DepositModalProps {
     isOpen: boolean;
@@ -27,8 +27,15 @@ export const DepositModal: React.FC<DepositModalProps> = ({ isOpen, onClose, onD
             setSlipFile(null);
             setSlipPreview(null);
 
-            const config = MockDB.getSystemConfig();
-            setSystemQr(config.receivingQrCode || null);
+            const fetchConfig = async () => {
+                try {
+                    const config = await api.getSystemConfig();
+                    setSystemQr(config.receivingQrCode || null);
+                } catch (e) {
+                    console.error("Failed to fetch system config", e);
+                }
+            };
+            fetchConfig();
         }
     }, [isOpen]);
 
@@ -54,22 +61,21 @@ export const DepositModal: React.FC<DepositModalProps> = ({ isOpen, onClose, onD
         }
     };
 
-    const handleConfirmPayment = () => {
+    const handleConfirmPayment = async () => {
         if (!slipPreview) {
             alert('กรุณาอัปโหลดสลิปการโอนเงิน');
             return;
         }
 
-        const session = MockDB.getSession();
-        if (session) {
-            MockDB.createDepositRequest(
-                session.id,
-                session.username,
+        try {
+            await api.createDepositRequest(
                 parseFloat(amount),
                 slipPreview
             );
             setStep('SUCCESS');
             onDepositSuccess();
+        } catch (e: any) {
+            alert('ส่งคำขอฝากเงินไม่สำเร็จ: ' + e.message);
         }
     };
 
@@ -185,8 +191,8 @@ export const DepositModal: React.FC<DepositModalProps> = ({ isOpen, onClose, onD
                                     {/* Upload Section */}
                                     <div
                                         className={`border-2 border-dashed rounded-xl p-6 flex flex-col items-center justify-center transition-all ${slipFile
-                                                ? 'border-emerald-500/50 bg-emerald-900/10'
-                                                : 'border-stone-700 hover:border-stone-500 hover:bg-stone-800/50 cursor-pointer'
+                                            ? 'border-emerald-500/50 bg-emerald-900/10'
+                                            : 'border-stone-700 hover:border-stone-500 hover:bg-stone-800/50 cursor-pointer'
                                             }`}
                                         onClick={() => !slipFile && fileInputRef.current?.click()}
                                     >

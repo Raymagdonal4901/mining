@@ -13,7 +13,7 @@ import { GoldRain } from './GoldRain';
 import { SettingsModal } from './SettingsModal';
 import { OilRig, User, Rarity, Notification } from '../types';
 import { CURRENCY, RigPreset, MAX_RIGS_PER_USER, RARITY_SETTINGS, GIFT_CYCLE_DAYS } from '../constants';
-import { MockDB } from '../services/db';
+import { api } from '../services/api';
 
 interface PlayerDashboardProps {
   initialUser: User;
@@ -59,37 +59,41 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ initialUser, o
 
   // Notification Polling
   useEffect(() => {
-    const interval = setInterval(() => {
-      refreshData(); // Refresh to check for transaction status updates
-      const msgs = MockDB.getUserNotifications(user.id);
-      if (msgs.length > 0) {
-        msgs.forEach(n => {
-          MockDB.markNotificationRead(n.id);
-          addNotification(n);
-        });
+    const interval = setInterval(async () => {
+      await refreshData(); // Refresh to check for transaction status updates
+      try {
+        const msgs = await api.getNotifications();
+        if (msgs.length > 0) {
+          msgs.forEach(async (n: Notification) => {
+            await api.markNotificationRead(n.id);
+            addNotification(n);
+          });
+        }
+      } catch (error) {
+        console.error('Polling error', error);
       }
-    }, 2000);
+    }, 5000); // Polling every 5 seconds
 
     return () => clearInterval(interval);
   }, [user.id]);
 
-  const refreshData = () => {
-    // 1. Refresh User Data (Balance/QR)
-    const bal = MockDB.getUserBalance(user.id);
-    setUser(prev => {
-      // Retrieve latest session data to get updates like QR code
-      const stored = JSON.parse(localStorage.getItem('oil_baron_session') || '{}');
-      return { ...prev, balance: bal, bankQrCode: stored.bankQrCode };
-    });
+  const refreshData = async () => {
+    try {
+      // 1. Refresh User Data
+      const { user: updatedUser } = await api.getMe();
+      setUser(updatedUser);
 
-    // 2. Refresh Rigs
-    const myRigs = MockDB.getMyRigs(user.id);
-    setRigs(myRigs);
+      // 2. Refresh Rigs
+      const myRigs = await api.getRigs();
+      setRigs(myRigs);
 
-    // 3. Check Pending Transactions
-    const txs = MockDB.getTransactions(user.id);
-    const pending = txs.some(t => t.status === 'PENDING');
-    setHasPendingTx(pending);
+      // 3. Check Pending Transactions
+      const txs = await api.getTransactions();
+      const pending = txs.some((t: any) => t.status === 'PENDING');
+      setHasPendingTx(pending);
+    } catch (error) {
+      console.error('Failed to refresh data', error);
+    }
   };
 
   const calculateLoot = (): { rarity: Rarity, bonus: number } => {
@@ -101,105 +105,84 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ initialUser, o
     return { rarity: 'LEGENDARY', bonus: RARITY_SETTINGS.LEGENDARY.bonus };
   };
 
-  const handlePurchase = (preset: RigPreset) => {
+  const handlePurchase = async (preset: RigPreset) => {
     if (rigs.length >= MAX_RIGS_PER_USER) {
       alert(`พื้นที่สัมปทานเต็มแล้ว สูงสุด ${MAX_RIGS_PER_USER} เครื่อง`);
       return;
     }
 
-    const loot = calculateLoot();
-    const newBalance = user.balance - preset.price;
-    MockDB.updateBalance(user.id, newBalance);
+    try {
+      const newRig = await api.purchaseRig(preset.name, preset.price, preset.dailyProfit, preset.durationMonths);
 
-    MockDB.logTransaction({
-      userId: user.id,
-      type: 'ASSET_PURCHASE',
-      amount: -preset.price,
-      status: 'COMPLETED',
-      description: `ซื้อ: ${preset.name}`
-    });
+      refreshData();
 
-    const totalDailyProfit = preset.dailyProfit + loot.bonus;
-    const ratePerSecond = totalDailyProfit / 86400;
+      // Show Loot Box if we got a new rig with rarity
+      if (newRig && newRig.rarity) {
+        setLootResult({ rarity: newRig.rarity, bonus: newRig.bonusProfit });
+      }
 
-    const newRig: OilRig = {
-      id: Math.random().toString(36).substr(2, 9),
-      ownerId: user.id,
-      name: preset.name,
-      investment: preset.price,
-      durationMonths: preset.durationMonths,
-      dailyProfit: preset.dailyProfit,
-      bonusProfit: loot.bonus,
-      rarity: loot.rarity,
-      ratePerSecond: ratePerSecond,
-      purchasedAt: Date.now(),
-      lastClaimAt: Date.now(),
-      lastGiftAt: Date.now(), // Init Gift Timer
-    };
+      addNotification({
+        id: Date.now().toString(),
+        userId: user.id,
+        message: `ซื้อเครื่องจักร ${preset.name} สำเร็จ`,
+        type: 'SUCCESS',
+        read: false,
+        timestamp: Date.now()
+      });
 
-    MockDB.addRig(newRig);
-    refreshData();
-    setLootResult(loot);
+    } catch (e: any) {
+      alert(e.message || 'การสั่งซื้อล้มเหลว');
+    }
   };
 
-  const handleClaim = (rigId: string, claimedAmount: number) => {
-    const rig = rigs.find(r => r.id === rigId);
-    if (!rig) return;
+  const handleClaim = async (rigId: string, claimedAmount: number) => {
+    try {
+      await api.claimProfit(rigId, claimedAmount);
+      refreshData();
 
-    MockDB.createClaimRequest({
-      userId: user.id,
-      username: user.username,
-      rigId: rig.id,
-      rigName: rig.name,
-      amount: claimedAmount
-    });
-
-    const updatedRig = { ...rig, lastClaimAt: Date.now() };
-    MockDB.updateRig(updatedRig);
-
-    refreshData();
-
-    addNotification({
-      id: Date.now().toString(),
-      userId: user.id,
-      message: `เก็บเกี่ยวสำเร็จ: ${claimedAmount.toFixed(4)} ${CURRENCY}`,
-      type: 'SUCCESS',
-      read: false,
-      timestamp: Date.now()
-    });
+      addNotification({
+        id: Date.now().toString(),
+        userId: user.id,
+        message: `เก็บเกี่ยวสำเร็จ: ${claimedAmount.toFixed(4)} ${CURRENCY}`,
+        type: 'SUCCESS',
+        read: false,
+        timestamp: Date.now()
+      });
+    } catch (e: any) {
+      console.error('Claim failed', e);
+      alert(e.message || 'การเก็บเกี่ยวล้มเหลว');
+    }
   };
 
   // Logic for Special Gift (30 Days)
-  const handleGiftClaim = (rigId: string) => {
-    const rig = rigs.find(r => r.id === rigId);
-    if (!rig) return;
+  const handleGiftClaim = async (rigId: string) => {
+    try {
+      const updatedRig = await api.claimGift(rigId);
+      refreshData();
 
-    const loot = calculateLoot();
+      if (updatedRig && updatedRig.rarity) {
+        // Assuming backend returns the updated rig with rarity, 
+        // but we need the *bonus difference* or just show the current rarity bonus?
+        // Simpler: Just show the modal with the rig's rarity and bonus.
+        setLootResult({ rarity: updatedRig.rarity, bonus: updatedRig.bonusProfit });
+      }
 
-    // Update Rig: Add bonus profit and reset gift timer
-    const updatedRig = {
-      ...rig,
-      bonusProfit: rig.bonusProfit + loot.bonus,
-      lastGiftAt: Date.now()
-    };
-
-    MockDB.updateRig(updatedRig);
-    refreshData();
-    setLootResult(loot); // Trigger Modal
-
-    addNotification({
-      id: Date.now().toString(),
-      userId: user.id,
-      message: `รับกล่องของขวัญครบรอบ 30 วัน!`,
-      type: 'SUCCESS',
-      read: false,
-      timestamp: Date.now()
-    });
+      addNotification({
+        id: Date.now().toString(),
+        userId: user.id,
+        message: `รับกล่องของขวัญครบรอบ 30 วัน!`,
+        type: 'SUCCESS',
+        read: false,
+        timestamp: Date.now()
+      });
+    } catch (e: any) {
+      alert(e.message || 'รับของขวัญไม่สำเร็จ');
+    }
   };
 
-  const handleWithdraw = (amount: number) => {
+  const handleWithdraw = async (amount: number) => {
     try {
-      MockDB.createWithdrawalRequest(user.id, user.username, amount);
+      await api.createWithdrawalRequest(amount);
       refreshData();
 
       setShowGoldRain(true);
@@ -214,13 +197,17 @@ export const PlayerDashboard: React.FC<PlayerDashboardProps> = ({ initialUser, o
         timestamp: Date.now()
       });
     } catch (e: any) {
-      alert(e.message);
+      alert(e.message || 'ทำรายการหนอนเงินล้มเหลว');
     }
   };
 
-  const handleSaveQr = (base64: string) => {
-    MockDB.updateUserQr(user.id, base64);
-    refreshData();
+  const handleSaveQr = async (base64: string) => {
+    try {
+      await api.updateBankQr(base64);
+      refreshData();
+    } catch (e: any) {
+      alert(e.message || 'บันทึก QR Code ไม่สำเร็จ');
+    }
   };
 
   const handleDepositSuccess = () => {
